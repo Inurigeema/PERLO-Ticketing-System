@@ -21,8 +21,8 @@ function view(){
  if(step==3)return $("v").innerHTML=`<div class="card"><h2>Payment proof received ✓</h2><p>Thank you, ${esc(F.name)}. Our team will verify your payment. Once approved, your QR tickets will be sent to ${esc(F.email)} and WhatsApp ${esc(F.wa)}.</p></div>`;
  if(step==2)return pay();
  $("v").innerHTML=`<div class="card"><h2>1. Choose your tickets</h2><div id="tiers"></div></div><div class="card"><h2>2. Your details</h2>
- <label>Full name</label><input id="nm" value="${esc(F.name)}"><label>Email</label><input id="em" type="email" value="${esc(F.email)}">
- <label>WhatsApp number (with country code, e.g. 94771234567)</label><input id="wa" inputmode="tel" value="${esc(F.wa)}"><label>Number of tickets</label><input id="qty" type="number" min="1" max="10" value="${F.qty}">
+ <label>Full name</label><input id="nm" name="name" autocomplete="name" value="${esc(F.name)}"><label>Email</label><input id="em" type="email" name="email" autocomplete="email" value="${esc(F.email)}">
+ <label>WhatsApp number</label><input id="wa" type="tel" name="tel" autocomplete="tel" inputmode="tel" placeholder="e.g. 0771234567 or +94771234567" value="${esc(F.wa)}"><label>Number of tickets</label><input id="qty" type="number" min="1" max="10" value="${F.qty}">
  <p>Total: <b id="tot"></b></p><div class="err" id="e"></div><button id="next">Continue to payment</button></div>`;
  [["name","nm"],["email","em"],["wa","wa"],["qty","qty"]].forEach(([k,i])=>$(i).oninput=()=>{F[k]=$(i).value;total()});
  $("next").onclick=()=>{const t=tiers.find(x=>x.id==F.tier),q=Math.floor(+F.qty);
