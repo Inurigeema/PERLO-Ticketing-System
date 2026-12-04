@@ -10,6 +10,7 @@ input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:
 a.btn{display:inline-block;background:var(--ac);color:var(--acx);padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:600;margin:4px 6px 0 0}.chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);flex:0}
 img.pf{max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--bd)}</style></head><body><main><div class="hero"><img class="banner" src="images/banner.jpg" alt="Perlo Rhythm 2027 – The Talent Show"><div class="s" style="margin-top:10px">Featuring Sarith Surith &amp; The News</div><div class="m">Saturday, 27th March 2027 · Kularathna Hall, Ananda College<br>Talent Show 3.00–5.00 PM · News Grand Music Show 5.00–7.00 PM<br>Organized by Staff Welfare Society, Enviroequip (Pvt) Ltd</div></div>
 <div id="v"></div><div class="hero" style="padding-top:0"><img class="logo" src="images/logo.png" alt="Perlo"></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwHQo5Fdtb-q6N244H0r3DIdxJmJVwJXpbDWru7VLG0rcIL-1V2Fp3cukkU8ETlFXAw/exec";
 const $=id=>document.getElementById(id),esc=s=>String(s==null?"":s).replace(/[&<>"\x27]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"}[c])),money=n=>"Rs. "+Number(n||0).toLocaleString();
@@ -30,9 +31,10 @@ function draw(keep){
  <div class="mu">${esc(o.orderId)} · ${o.qty} × ${esc(o.tierName)} = ${money(o.total)}<br>${esc(o.email)} · WhatsApp ${esc(o.whatsapp)}<br>${new Date(o.createdAt).toLocaleString()}</div>
  <p><a href="${esc(o.proofUrl)}" target="_blank" rel="noopener">${id?`<img class="pf" src="https://drive.google.com/thumbnail?id=${id}&sz=w600" alt="Payment proof"><br>`:""}Open payment proof</a></p>
  ${o.status=="Pending"?`<button data-a="approve" data-id="${esc(o.orderId)}">Approve</button> <button class="alt" data-a="reject" data-id="${esc(o.orderId)}">Reject</button>`:""}
- ${m?`<p>${String(o.codes).split(",").map(c=>`<img src="${QR(c)}" width="90" alt="${esc(c)}" title="${esc(c)}"> `).join("")}</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum(o.whatsapp)}?text=${encodeURIComponent(m)}">Send WhatsApp</a><a class="btn" href="mailto:${encodeURIComponent(o.email)}?subject=${encodeURIComponent("Your Perlo Rhythm 2027 tickets")}&body=${encodeURIComponent(m)}">Send Email</a>`:""}</div>`}).join(""):`<p class="mu">Nothing here.</p>`;
+ ${m?`<p>${String(o.codes).split(",").map(c=>`<img src="${QR(c)}" width="90" alt="${esc(c)}" title="${esc(c)}"> `).join("")}</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum(o.whatsapp)}?text=${encodeURIComponent(m)}">Send WhatsApp</a><button data-a="sendEmail" data-id="${esc(o.orderId)}" style="margin:4px 6px 0 0">Send email (with QR)</button><div style="margin-top:8px">${String(o.codes).split(",").map((c,k)=>`<button class="alt" data-tk="download" data-id="${esc(o.orderId)}" data-i="${k}" style="margin:4px 6px 0 0">⬇ Ticket image ${k+1}</button><button class="alt" data-tk="share" data-id="${esc(o.orderId)}" data-i="${k}" style="margin:4px 6px 0 0">📲 WhatsApp ticket ${k+1}</button>`).join("")}</div>`:""}</div>`}).join(""):`<p class="mu">Nothing here.</p>`;
  $("ol").querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{b.disabled=true;$("note").textContent="Working…";
-  try{const d=await post({action:b.dataset.a,pin:PIN,orderId:b.dataset.id});if(d.error){$("note").textContent=d.error;b.disabled=false;return}if(b.dataset.a=="approve")flt="Approved";await load(PIN)}catch(e){$("note").textContent="Request failed.";b.disabled=false}});
+  try{const d=await post({action:b.dataset.a,pin:PIN,orderId:b.dataset.id});if(d.error){$("note").textContent=d.error;b.disabled=false;return}if(b.dataset.a=="sendEmail"){$("note").textContent="Email sent ✓";$("note").className="ok";b.disabled=false;return}if(b.dataset.a=="approve")flt="Approved";await load(PIN)}catch(e){$("note").textContent="Request failed.";b.disabled=false}});
+ $("ol").querySelectorAll("[data-tk]").forEach(b=>b.onclick=async()=>{const o=D.orders.find(x=>x.orderId==b.dataset.id);b.disabled=true;try{await shareTicket(o,+b.dataset.i,b.dataset.tk)}catch(e){$("note").textContent="Could not create the ticket image."}b.disabled=false});
  if(!keep||!$("set").innerHTML)settings();
 }
 function settings(){
@@ -41,6 +43,28 @@ function settings(){
  const ok=d=>$("ok").textContent=d.error||"Saved ✓";
  $("sb").onclick=async()=>ok(await post({action:"saveBank",pin:PIN,bank:$("bk").value}));
  $("st").onclick=async()=>{const q=s=>$("set").querySelector(s);ok(await post({action:"saveTiers",pin:PIN,tiers:D.tiers.map(t=>({id:t.id,price:+q(`[data-p="${t.id}"]`).value,total:+q(`[data-n="${t.id}"]`).value}))}))};
+}
+const loadImg=u=>new Promise((res,rej)=>{const m=new Image();m.onload=()=>res(m);m.onerror=rej;m.src=u});
+const qrCanvas=t=>new Promise(res=>{const d=document.createElement("div");new QRCode(d,{text:t,width:400,height:400});setTimeout(()=>res(d.querySelector("canvas")),60)});
+async function ticketBlob(o,code,i,n){
+ const W=900,H=1540,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#2a1258");g.addColorStop(1,"#150a28");x.fillStyle=g;x.fillRect(0,0,W,H);
+ const b=await loadImg("images/banner.jpg");x.drawImage(b,0,0,W,W*b.height/b.width);
+ const rows=[["NAME",o.name],["TICKET TYPE",o.tierName],["TICKET NO.",`${i+1} of ${n}  ·  ${code}`],["DATE","Saturday, 27th March 2027"],["TIME","Talent Show 3.00 PM · Grand Music Show 5.00 PM"],["VENUE","Kularathna Hall, Ananda College"]];
+ let y=440;x.textAlign="left";
+ for(const [k,v] of rows){x.fillStyle="#f2c14e";x.font="bold 22px sans-serif";x.fillText(k,50,y);x.fillStyle="#f6efe0";x.font="bold 31px sans-serif";x.fillText(String(v).slice(0,48),50,y+40);y+=80}
+ x.setLineDash([12,10]);x.strokeStyle="#7a5fb0";x.lineWidth=3;x.beginPath();x.moveTo(60,930);x.lineTo(W-60,930);x.stroke();x.setLineDash([]);
+ x.fillStyle="#150a28";x.beginPath();x.arc(0,930,28,0,7);x.arc(W,930,28,0,7);x.fill();
+ x.fillStyle="#fff";x.beginPath();x.roundRect(230,965,440,440,24);x.fill();x.drawImage(await qrCanvas(code),250,985,400,400);
+ x.textAlign="center";x.fillStyle="#f2c14e";x.font="bold 32px monospace";x.fillText(code,W/2,1452);x.fillStyle="#b5a8d6";x.font="22px sans-serif";x.fillText("Show this QR code at the entrance",W/2,1495);
+ return new Promise(r=>c.toBlob(r,"image/png"));
+}
+async function shareTicket(o,i,mode){
+ const cs=String(o.codes).split(","),blob=await ticketBlob(o,cs[i],i,cs.length),file=new File([blob],cs[i]+".png",{type:"image/png"});
+ const txt=`Hi ${o.name}, your payment for Perlo Rhythm 2027 – The Talent Show is verified. Here is your ticket (${i+1} of ${cs.length}). Show the QR code at the entrance.`;
+ if(mode=="share"&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],text:txt});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=cs[i]+".png";a.click();
+ if(mode=="share")window.open("https://wa.me/"+waNum(o.whatsapp)+"?text="+encodeURIComponent(txt),"_blank");
 }
 let p0="";try{p0=sessionStorage.getItem("pin")||""}catch(e){}p0?load(p0):gate();
 </script></body></html>
