@@ -31,10 +31,12 @@ function draw(keep){
  <div class="mu">${esc(o.orderId)} · ${o.qty} × ${esc(o.tierName)} = ${money(o.total)}<br>${esc(o.email)} · WhatsApp ${esc(o.whatsapp)}<br>${new Date(o.createdAt).toLocaleString()}</div>
  <p><a href="${esc(o.proofUrl)}" target="_blank" rel="noopener">${id?`<img class="pf" src="https://drive.google.com/thumbnail?id=${id}&sz=w600" alt="Payment proof"><br>`:""}Open payment proof</a></p>
  ${o.status=="Pending"?`<button data-a="approve" data-id="${esc(o.orderId)}">Approve</button> <button class="alt" data-a="reject" data-id="${esc(o.orderId)}">Reject</button>`:""}
- ${m?`<p>${String(o.codes).split(",").map(c=>`<img src="${QR(c)}" width="90" alt="${esc(c)}" title="${esc(c)}"> `).join("")}</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${waNum(o.whatsapp)}?text=${encodeURIComponent(m)}">Send WhatsApp</a><button data-a="sendEmail" data-id="${esc(o.orderId)}" style="margin:4px 6px 0 0">Send email (with QR)</button><div style="margin-top:8px">${String(o.codes).split(",").map((c,k)=>`<button class="alt" data-tk="download" data-id="${esc(o.orderId)}" data-i="${k}" style="margin:4px 6px 0 0">⬇ Ticket image ${k+1}</button><button class="alt" data-tk="share" data-id="${esc(o.orderId)}" data-i="${k}" style="margin:4px 6px 0 0">📲 WhatsApp ticket ${k+1}</button>`).join("")}</div>`:""}</div>`}).join(""):`<p class="mu">Nothing here.</p>`;
+ ${m?`<p>${String(o.codes).split(",").map(c=>`<img src="${QR(c)}" width="90" alt="${esc(c)}" title="${esc(c)}"> `).join("")}</p><button data-em="${esc(o.orderId)}" style="margin:4px 6px 0 0">Send email (with QR)</button><button class="alt" data-gm="${esc(o.orderId)}" style="margin:4px 6px 0 0">Open Gmail (manual)</button><div style="margin-top:8px"><button data-wa="share" data-id="${esc(o.orderId)}" style="margin:4px 6px 0 0">📲 Send tickets on WhatsApp</button><button class="alt" data-wa="download" data-id="${esc(o.orderId)}" style="margin:4px 6px 0 0">⬇ Download ticket images</button></div>`:""}</div>`}).join(""):`<p class="mu">Nothing here.</p>`;
  $("ol").querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{b.disabled=true;$("note").textContent="Working…";
-  try{const d=await post({action:b.dataset.a,pin:PIN,orderId:b.dataset.id});if(d.error){$("note").textContent=d.error;b.disabled=false;return}if(b.dataset.a=="sendEmail"){$("note").textContent="Email sent ✓";$("note").className="ok";b.disabled=false;return}if(b.dataset.a=="approve")flt="Approved";await load(PIN)}catch(e){$("note").textContent="Request failed.";b.disabled=false}});
- $("ol").querySelectorAll("[data-tk]").forEach(b=>b.onclick=async()=>{const o=D.orders.find(x=>x.orderId==b.dataset.id);b.disabled=true;try{await shareTicket(o,+b.dataset.i,b.dataset.tk)}catch(e){$("note").textContent="Could not create the ticket image."}b.disabled=false});
+  try{const d=await post({action:b.dataset.a,pin:PIN,orderId:b.dataset.id});if(d.error){$("note").textContent=d.error;b.disabled=false;return}if(b.dataset.a=="approve")flt="Approved";await load(PIN)}catch(e){$("note").textContent="Request failed.";b.disabled=false}});
+ $("ol").querySelectorAll("[data-gm]").forEach(b=>b.onclick=()=>openGmail(D.orders.find(x=>x.orderId==b.dataset.gm)));
+ $("ol").querySelectorAll("[data-wa]").forEach(b=>b.onclick=async()=>{const o=D.orders.find(x=>x.orderId==b.dataset.id);b.disabled=true;try{await shareTickets(o,b.dataset.wa)}catch(e){$("note").className="err";$("note").textContent="Could not create the ticket images."}b.disabled=false});
+ $("ol").querySelectorAll("[data-em]").forEach(b=>b.onclick=async()=>{const o=D.orders.find(x=>x.orderId==b.dataset.em),n=$("note");b.disabled=true;n.className="";n.textContent="Sending email…";try{const d=await post({action:"sendEmail",pin:PIN,orderId:o.orderId,images:await emailImages(o)});n.className=d.error?"err":"ok";n.textContent=d.error||"Email sent ✓"}catch(e){n.className="err";n.textContent="Request failed. Check the Apps Script deployment."}b.disabled=false});
  if(!keep||!$("set").innerHTML)settings();
 }
 function settings(){
@@ -59,12 +61,32 @@ async function ticketBlob(o,code,i,n){
  x.textAlign="center";x.fillStyle="#f2c14e";x.font="bold 32px monospace";x.fillText(code,W/2,1452);x.fillStyle="#b5a8d6";x.font="22px sans-serif";x.fillText("Show this QR code at the entrance",W/2,1495);
  return new Promise(r=>c.toBlob(r,"image/png"));
 }
-async function shareTicket(o,i,mode){
- const cs=String(o.codes).split(","),blob=await ticketBlob(o,cs[i],i,cs.length),file=new File([blob],cs[i]+".png",{type:"image/png"});
- const txt=`Hi ${o.name}, your payment for Perlo Rhythm 2027 – The Talent Show is verified. Here is your ticket (${i+1} of ${cs.length}). Show the QR code at the entrance.`;
- if(mode=="share"&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],text:txt});
- const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=cs[i]+".png";a.click();
+const b64=async u=>{const bl=await (await fetch(u)).blob();return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(",")[1]);f.readAsDataURL(bl)})};
+async function emailImages(o){const cs=String(o.codes).split(","),im={banner:await b64("images/banner.jpg"),logo:await b64("images/logo.png")};for(let i=0;i<cs.length;i++)im["qr"+i]=(await qrCanvas(cs[i])).toDataURL("image/png").split(",")[1];return im}
+async function shareTickets(o,mode){
+ const cs=String(o.codes).split(","),files=[];
+ for(let i=0;i<cs.length;i++)files.push(new File([await ticketBlob(o,cs[i],i,cs.length)],cs[i]+".png",{type:"image/png"}));
+ const txt=`Hi ${o.name}, your payment for Perlo Rhythm 2027 – The Talent Show is verified. Your ticket${cs.length>1?"s are":" is"} attached. Show the QR code at the entrance.`;
+ if(mode=="share"&&navigator.canShare&&navigator.canShare({files}))return navigator.share({files,text:txt});
+ files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()},i*400));
  if(mode=="share")window.open("https://wa.me/"+waNum(o.whatsapp)+"?text="+encodeURIComponent(txt),"_blank");
+}
+const EV={name:"Perlo Rhythm 2027 – The Talent Show",date:"Saturday, 27th March 2027",time:"Talent Show 3.00–5.00 PM · News Grand Music Show 5.00–7.00 PM",venue:"Kularathna Hall, Ananda College",org:"Staff Welfare Society, Enviroequip (Pvt) Ltd"};
+function emailHtml(o,codes){
+ const A=u=>new URL(u,location.href).href,row=(k,v)=>`<tr><td style="padding:7px 0;color:#b5a8d6;font-size:13px">${k}</td><td style="padding:7px 0;text-align:right;font-weight:bold;font-size:15px;color:#f6efe0">${esc(v)}</td></tr>`;
+ const qrs=codes.map((c,i)=>`<div style="background:#ffffff;color:#000000;border-radius:12px;padding:12px;margin:12px auto;max-width:260px;text-align:center"><div style="font-size:12px;color:#555555">Ticket ${i+1} of ${codes.length} · ${esc(o.tierName)}</div><img src="${QR(c)}" width="220" height="220" alt="QR code ${esc(c)}" style="display:block;margin:6px auto;width:220px;height:220px"><div style="font-weight:bold;letter-spacing:1px;font-size:15px;color:#000000">${esc(c)}</div></div>`).join("");
+ return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#241046;color:#f6efe0;font-family:Arial,Helvetica,sans-serif;border-radius:12px;overflow:hidden">
+<tr><td><img src="${A("images/banner.jpg")}" alt="Perlo Rhythm 2027 – The Talent Show" width="600" style="display:block;width:100%;height:auto;border:0"></td></tr>
+<tr><td style="padding:22px 20px 8px"><h2 style="margin:0 0 8px;color:#f2c14e;font-size:22px">Your tickets are confirmed ✓</h2><p style="margin:0;font-size:15px;line-height:1.5;color:#f6efe0">Hi ${esc(o.name)}, thank you! Your payment has been verified. Show the QR code below at the entrance.</p></td></tr>
+<tr><td style="padding:8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #43296f;border-bottom:1px solid #43296f">${row("Event",EV.name)}${row("Date",EV.date)}${row("Time",EV.time)}${row("Venue",EV.venue)}${row("Ticket type",o.tierName)}${row("Quantity",o.qty)}${row("Total paid",money(o.total))}${row("Order ID",o.orderId)}</table></td></tr>
+<tr><td align="center" style="padding:8px 20px 12px">${qrs}</td></tr>
+<tr><td align="center" style="padding:6px 20px 26px;border-top:1px solid #43296f"><img src="${A("images/logo.png")}" height="44" alt="Perlo" style="display:block;margin:14px auto 8px;height:44px;border:0"><div style="font-size:12px;color:#b5a8d6">Organized by ${esc(EV.org)}</div></td></tr></table>`;
+}
+async function openGmail(o){
+ const n=$("note"),codes=String(o.codes).split(",");let ok=false;
+ try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([emailHtml(o,codes)],{type:"text/html"}),"text/plain":new Blob([msg(o)],{type:"text/plain"})})]);ok=true}catch(e){}
+ window.open("https://mail.google.com/mail/u/0/?view=cm&fs=1&tf=1&to="+encodeURIComponent(o.email)+"&su="+encodeURIComponent("Your tickets – Perlo Rhythm 2027")+(ok?"":"&body="+encodeURIComponent(msg(o))),"_blank");
+ n.className=ok?"ok":"err";n.textContent=ok?"Ticket email copied. In the Gmail window, click the message body and press Ctrl+V (Cmd+V on Mac).":"Could not copy the email design, so a plain-text version with QR links was filled in instead.";
 }
 let p0="";try{p0=sessionStorage.getItem("pin")||""}catch(e){}p0?load(p0):gate();
 </script></body></html>
