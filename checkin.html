@@ -8,7 +8,7 @@ input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}.mu{color:var(--mu);font-size:14px}.err{color:var(--er);margin:6px 0}.ok{color:var(--ok)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px;font:15px/1.4 inherit;margin:0 0 10px}
 a.btn{display:inline-block;background:var(--ac);color:var(--acx);padding:10px 14px;border-radius:8px;text-decoration:none;font-weight:600;margin:4px 6px 0 0}.chip{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);flex:0}
-img.pf{max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--bd)}</style></head><body><main><div class="hero"><img class="banner" src="images/banner.jpg" alt="Perlo Rhythm 2027 – The Talent Show"><div class="s" style="margin-top:10px">Featuring Sarith Surith &amp; The News</div><div class="m">Saturday, 27th March 2027 · Kularathna Hall, Ananda College<br>Talent Show 3.00–5.00 PM · News Grand Music Show 5.00–7.00 PM<br>Organized by Staff Welfare Society, Enviroequip (Pvt) Ltd</div></div>
+img.pf{max-width:100%;max-height:200px;border-radius:8px;border:1px solid var(--bd)}#reader #qr-shaded-region{border-color:rgba(255,255,255,.16)!important;box-shadow:inset 0 0 0 3px #ff7b7b!important}#reader #qr-shaded-region div{background-color:#ff7b7b!important;box-shadow:0 0 10px 3px #ffb3b3}#reader{border-radius:12px;transition:box-shadow .15s}#reader.hit{box-shadow:0 0 0 7px #ff7b7b,0 0 30px 10px #ffb3b3}</style></head><body><main><div class="hero"><img class="banner" src="images/banner.jpg" alt="Perlo Rhythm 2027 – The Talent Show"><div class="s" style="margin-top:10px">Featuring Sarith Surith &amp; The News</div><div class="m">Saturday, 27th March 2027 · Kularathna Hall, Ananda College<br>Talent Show 3.00–5.00 PM · News Grand Music Show 5.00–7.00 PM<br>Organized by Staff Welfare Society, Enviroequip (Pvt) Ltd</div></div>
 <div id="v"></div><div class="hero" style="padding-top:0"><img class="logo" src="images/logo.png" alt="Perlo"></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -25,7 +25,8 @@ function app(){
  try{sc=new Html5Qrcode("reader");sc.start({facingMode:"environment"},{fps:10,qrbox:240},t=>{if(!busy)check(t)},()=>{}).catch(()=>$("reader").innerHTML='<p class="err">Camera unavailable. Use manual entry.</p>')}catch(e){}
 }
 async function check(code){
- busy=true;$("res").innerHTML=`<div class="card mu">Checking…</div>`;
+ busy=true;const rd=$("reader");if(rd){rd.classList.add("hit");setTimeout(()=>rd.classList.remove("hit"),900)}
+ $("res").innerHTML=`<div class="card mu">Checking…</div>`;
  let h;try{const d=await post({action:"checkin",pin:PIN,code});
   const box=(bg,t,x)=>`<div style="background:${bg};color:#fff;border-radius:12px;padding:22px;text-align:center;margin-bottom:12px"><div style="font-size:26px;font-weight:800">${t}</div><div style="font-size:18px;margin-top:8px">${x}</div></div>`;
   if(d.error)h=box("#c0392b","ERROR",esc(d.error));
